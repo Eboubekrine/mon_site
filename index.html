@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <title>🏆 لعبة الألقاب</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root{
+      --bg1:#667eea; --bg2:#764ba2;
+      --card:rgba(255,255,255,.12);
+      --card-border:rgba(255,255,255,.2);
+      --text:#0f172a; /* لون نص داخل الحقول */
+      --text-inv:#fff; /* لون نص عام */
+      --accent:#10b981; --accent-dark:#0e9f6e;
+      --danger:#e11d48; --danger-dark:#be123c;
+      --gold:#ffd54a;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Tajawal", Arial, sans-serif;
+      background: linear-gradient(135deg,var(--bg1),var(--bg2));
+      color:var(--text-inv); min-height:100vh; padding:24px;
+      display:flex; flex-direction:column; gap:24px; align-items:center;
+    }
+    h1{margin:0 0 8px; font-weight:800; letter-spacing:.5px}
+    .wrap{width:100%; max-width:1050px; display:grid; gap:20px}
+    @media (min-width:900px){ .wrap{ grid-template-columns: 1fr 1fr; } }
+
+    .card{
+      background:var(--card);
+      border:1px solid var(--card-border);
+      border-radius:16px; padding:18px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 10px 30px rgba(0,0,0,.25);
+    }
+    .card h2{margin:0 0 10px; font-size:20px}
+
+    table{width:100%; border-collapse:collapse; overflow:hidden; border-radius:12px}
+    thead th{
+      background:rgba(0,0,0,.25); padding:10px; text-align:center; font-weight:700
+    }
+    td{padding:10px; border-bottom:1px solid rgba(255,255,255,.15); text-align:center}
+
+    .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:center}
+    .row > *{flex:1 1 160px}
+
+    select, input[type="text"], input[type="number"]{
+      width:100%; padding:10px 12px; border-radius:10px; border:1px solid rgba(0,0,0,.12);
+      background:#fff; color:var(--text); font-size:16px; outline:none;
+    }
+    input::placeholder{color:#94a3b8}
+    input[type="number"]{text-align:center}
+
+    .btn{padding:11px 14px; border:none; border-radius:12px; color:#fff; font-weight:700; cursor:pointer; transition:.2s}
+    .btn-primary{background:var(--accent)}
+    .btn-primary:hover{background:var(--accent-dark)}
+    .btn-danger{background:var(--danger)}
+    .btn-danger:hover{background:var(--danger-dark)}
+    .btn-ghost{background:transparent; border:1px dashed rgba(255,255,255,.6)}
+
+    .winner-highlight{background:var(--gold); color:#111 !important; font-weight:800}
+    .muted{opacity:.85; font-size:14px}
+
+    /* شريط تنبيه بسيط */
+    .toast{position:fixed; bottom:18px; right:18px; background:#111; color:#fff; padding:10px 14px; border-radius:10px; opacity:0; transform:translateY(10px); transition:.3s}
+    .toast.show{opacity:1; transform:translateY(0)}
+  </style>
+</head>
+<body>
+  <h1>🏆 لعبة مرياس (الكراشة)</h1>
+  <div class="wrap">
+
+    <!-- بطاقة إدارة الفرق وسجل الألقاب -->
+    <section class="card" style="grid-column:1/-1">
+      <h2>سجل الألقاب</h2>
+      <div class="row" style="margin-bottom:10px">
+        <input type="text" id="newTeamInput" placeholder="اسم فريق جديد" />
+        <button class="btn btn-primary" id="addTeamBtn">➕ إضافة فريق للقائمة</button>
+        <button class="btn btn-danger" id="clearAllBtn">🗑️ حذف جميع الفرق</button>
+      </div>
+      <table>
+        <thead><tr><th>الفريق</th><th>الألقاب</th><th>إجراءات</th></tr></thead>
+        <tbody id="titlesBody"></tbody>
+      </table>
+      <p class="muted">يتم الحفظ تلقائيًا في المتصفح (localStorage).</p>
+    </section>
+
+    <!-- إعداد المباراة -->
+    <section class="card">
+      <h2>اختيار الفريقين</h2>
+      <div class="row" style="margin-bottom:8px">
+        <div>
+          <label>الفريق الأول</label>
+          <select id="team1Select"></select>
+        </div>
+        <div>
+          <label>الفريق الثاني</label>
+          <select id="team2Select"></select>
+        </div>
+      </div>
+      <button class="btn btn-primary" id="startBtn">بدء المباراة</button>
+    </section>
+
+    <!-- لوحة المباراة الجارية -->
+    <section class="card">
+      <h2>المباراة الجارية</h2>
+      <div id="currentMatch" class="muted">لم تبدأ مباراة بعد</div>
+
+      <table style="margin-top:10px">
+        <thead><tr><th>الفريق</th><th>المجموع</th><th>إضافة نقاط الجولة</th></tr></thead>
+        <tbody>
+          <tr id="rowA">
+            <td id="nameA">—</td>
+            <td id="scoreA">0</td>
+            <td><input type="number" id="pointsA" value="0" min="0" /></td>
+          </tr>
+          <tr id="rowB">
+            <td id="nameB">—</td>
+            <td id="scoreB">0</td>
+            <td><input type="number" id="pointsB" value="0" min="0" /></td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="row" style="margin-top:10px">
+        <button class="btn btn-primary" id="submitBtn">سجّل</button>
+        <button class="btn btn-ghost" id="resetPointsBtn">تصفير حقول الجولة</button>
+      </div>
+
+      <!-- إعداد الجولة التالية بعد الفوز -->
+      <div id="nextRound" class="hidden" style="margin-top:12px">
+        <hr style="opacity:.3">
+        <h3>الجولة التالية</h3>
+        <div class="row">
+          <div style="flex:1 1 100%">
+            <div id="winnerNote" style="margin-bottom:6px"></div>
+          </div>
+          <div>
+            <label>سيواجه:</label>
+            <select id="nextOpponent"></select>
+          </div>
+          <button class="btn btn-primary" id="startNextBtn">بدء الجولة التالية</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- أصوات -->
+  <audio id="clickSound" src="https://www.soundjay.com/buttons/button-29.mp3"></audio>
+  <audio id="winSound"   src="https://www.soundjay.com/human/applause-8.mp3"></audio>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // ===== بيانات عامة =====
+    const STORAGE_KEY = "titles";
+    let titles = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; // {team: titles}
+    let currentTeams = ["",""]; // [A,B]
+    let scores = [0,0];         // [A,B]
+    const TARGET = 100;
+
+    // عناصر DOM
+    const titlesBody = document.getElementById("titlesBody");
+    const team1Select = document.getElementById("team1Select");
+    const team2Select = document.getElementById("team2Select");
+    const startBtn = document.getElementById("startBtn");
+    const submitBtn = document.getElementById("submitBtn");
+    const resetPointsBtn = document.getElementById("resetPointsBtn");
+
+    const nameA = document.getElementById("nameA");
+    const nameB = document.getElementById("nameB");
+    const scoreA = document.getElementById("scoreA");
+    const scoreB = document.getElementById("scoreB");
+    const pointsA = document.getElementById("pointsA");
+    const pointsB = document.getElementById("pointsB");
+    const currentMatch = document.getElementById("currentMatch");
+
+    const clickSound = document.getElementById("clickSound");
+    const winSound   = document.getElementById("winSound");
+
+    const nextPanel = document.getElementById("nextRound");
+    const nextOpponent = document.getElementById("nextOpponent");
+    const winnerNote = document.getElementById("winnerNote");
+    const startNextBtn = document.getElementById("startNextBtn");
+
+    const newTeamInput = document.getElementById("newTeamInput");
+    const addTeamBtn = document.getElementById("addTeamBtn");
+    const clearAllBtn = document.getElementById("clearAllBtn");
+    const toast = document.getElementById("toast");
+
+    // ===== وظائف مساعدة =====
+    function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(titles)); }
+    function showToast(msg){
+      toast.textContent = msg;
+      toast.classList.add("show");
+      setTimeout(()=>toast.classList.remove("show"), 1800);
+    }
+    function keysSorted(){ return Object.keys(titles).sort((a,b)=>a.localeCompare(b,'ar')); }
+
+    // بناء جدول الألقاب
+    function renderTitles(){
+      titlesBody.innerHTML = "";
+      const rows = keysSorted().map(name => `
+        <tr>
+          <td>${name}</td>
+          <td>${titles[name]}</td>
+          <td>
+            <button class="btn btn-danger" onclick="deleteTeam('${name.replace(/'/g,"&#39;")}')">حذف الفريق</button>
+          </td>
+        </tr>
+      `).join("");
+      titlesBody.innerHTML = rows || `<tr><td colspan="3" style="opacity:.8">لا توجد فرق بعد</td></tr>`;
+      save();
+      fillTeamSelects();
+    }
+
+    // ملء القوائم المنسدلة لاختيار الفريقين
+    function fillTeamSelects(){
+      const opts = ['<option value="">— اختر —</option>']
+        .concat(keysSorted().map(n=>`<option value="${n}">${n}</option>`))
+        .join("");
+      team1Select.innerHTML = opts;
+      team2Select.innerHTML = opts;
+    }
+
+    // إضافة / حذف فرق
+    addTeamBtn.onclick = () => {
+      const name = newTeamInput.value.trim();
+      if(!name){ alert("أدخل اسم الفريق"); return; }
+      if(titles[name] != null){ alert("الفريق موجود مسبقًا"); return; }
+      titles[name] = 0; newTeamInput.value = ""; renderTitles();
+      showToast(`تمت إضافة "${name}"`);
+    };
+    clearAllBtn.onclick = () => {
+      if(confirm("حذف جميع الفرق وسجل الألقاب؟")){ titles = {}; renderTitles(); showToast("تم الحذف"); }
+    };
+    window.deleteTeam = (name) => {
+      if(confirm(`حذف الفريق "${name}"؟`)){ delete titles[name]; renderTitles(); showToast("حُذف الفريق"); }
+    };
+
+    // بدء مباراة
+    startBtn.onclick = () => {
+      const t1 = team1Select.value; const t2 = team2Select.value;
+      if(!t1 || !t2){ alert("اختر الفريقين أولًا"); return; }
+      if(t1 === t2){ alert("لا يمكن اختيار نفس الفريق مرتين"); return; }
+
+      // تأكيد وجودهما في السجل
+      if(titles[t1] == null) titles[t1] = 0;
+      if(titles[t2] == null) titles[t2] = 0;
+      save(); renderTitles();
+
+      currentTeams = [t1, t2];
+      scores = [0,0];
+      updateMatchUI();
+      nextPanel.classList.add("hidden");
+      showToast("بدأت المباراة");
+    };
+
+    function updateMatchUI(){
+      nameA.textContent = currentTeams[0] || "—";
+      nameB.textContent = currentTeams[1] || "—";
+      scoreA.textContent = scores[0];
+      scoreB.textContent = scores[1];
+      currentMatch.textContent = currentTeams[0] && currentTeams[1]
+        ? `🆚 ${currentTeams[0]} × ${currentTeams[1]}`
+        : "لم تبدأ مباراة بعد";
+    }
+
+    // تسجيل نقاط الجولة معًا
+    submitBtn.onclick = () => {
+      clickSound.play();
+      const pA = parseInt(pointsA.value)||0;
+      const pB = parseInt(pointsB.value)||0;
+      scores[0] += pA; scores[1] += pB;
+      pointsA.value = 0; pointsB.value = 0;
+      updateMatchUI();
+      checkWinner();
+    };
+    resetPointsBtn.onclick = () => { pointsA.value = 0; pointsB.value = 0; };
+
+    // التحقق من الفائز
+    function checkWinner(){
+      if(scores[0] >= TARGET || scores[1] >= TARGET){
+        const winnerIdx = (scores[0] >= TARGET) ? 0 : 1;
+        const loserIdx  = winnerIdx === 0 ? 1 : 0;
+        const winner = currentTeams[winnerIdx];
+        const loser  = currentTeams[loserIdx];
+
+        // إبراز الفائز
+        (winnerIdx===0 ? rowA : rowB).classList.add("winner-highlight");
+        setTimeout(()=> (winnerIdx===0 ? rowA : rowB).classList.remove("winner-highlight"), 2500);
+
+        // تحديث الألقاب
+        if(titles[winner] == null) titles[winner] = 0;
+        titles[winner] += 1;
+        titles[loser] = 0;
+        save(); renderTitles();
+
+        winSound.play();
+        showToast(`🎉 الفائز: ${winner}`);
+
+        // تهيئة الجولة التالية بدون prompt
+        buildNextRoundPanel(winner, loser);
+        // تصفير النقاط للمباراة الجديدة
+        scores = [0,0]; updateMatchUI();
+      }
+    }
+
+    function buildNextRoundPanel(winner, suggestedOpponent){
+      // تعبئة خيارات الخصوم: كل الفرق ما عدا الفائز
+      const opts = keysSorted()
+        .filter(n => n !== winner)
+        .map(n => `<option value="${n}">${n}</option>`)
+        .join("");
+      nextOpponent.innerHTML = opts || '<option value="">لا يوجد خصوم متاحون</option>';
+      nextOpponent.value = suggestedOpponent && titles[suggestedOpponent]!=null ? suggestedOpponent : nextOpponent.value;
+
+      winnerNote.innerHTML = `الفائز <b>${winner}</b> سيواجه:`;
+      nextPanel.classList.remove("hidden");
+
+      startNextBtn.onclick = () => {
+        const opp = nextOpponent.value || suggestedOpponent || "";
+        if(!opp){ alert("أضِف خصمًا للقائمة أولاً من أعلى الصفحة"); return; }
+        currentTeams = [winner, opp];
+        updateMatchUI();
+        nextPanel.classList.add("hidden");
+        showToast("جولة جديدة 🎯");
+      };
+    }
+
+    // بداية
+    renderTitles();
+    updateMatchUI();
+  </script>
+</body>
+</html>
